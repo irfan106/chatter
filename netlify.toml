@@ -1,0 +1,13 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "npm --prefix server ci --omit=dev && npm --prefix client ci && npm --prefix client run build"
+  publish = "client/build"
+
+[build.environment]
+  NODE_VERSION = "24"
+  GENERATE_SOURCEMAP = "false"
+
+[functions]
+  directory = "server/functions"
+  node_bundler = "esbuild"

@@ -1,7 +1,8 @@
 import Cookies from 'universal-cookie';
 import axios from 'axios';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+// The live site answers /auth itself. During development the server runs separately.
+const API_URL = process.env.REACT_APP_API_URL ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5000');
 const FIELDS = ['token', 'userId', 'username', 'fullName', 'avatarURL'];
 // Earlier versions kept these in cookies. They are deleted wherever they are still found.
 const RETIRED = ['hashedPassword', 'phoneNumber'];
@@ -33,6 +34,7 @@ const messageFor = (error, isSignup) => {
 
     if (message === 'User not found') return 'No account uses that username. Check the spelling or create an account.';
     if (message === 'Incorrect password') return "That password doesn't match this username.";
+    if (error.response.status === 429) return 'Too many attempts. Wait a minute, then try again.';
     if (error.response.status === 409) return 'That username is taken. Choose another one.';
 
     return isSignup

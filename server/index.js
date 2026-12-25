@@ -1,53 +1,36 @@
+// Local server. The live site runs the same code as Netlify functions, from the functions folder.
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+
 const express = require('express');
 const cors = require('cors');
 
-const authRoutes = require("./routes/auth.js");
-const { findById } = require("./lib/accounts.js");
+const accounts = require('./lib/accounts.js');
+const { login, signup } = require('./lib/auth.mjs');
+const { handleWebhook } = require('./lib/textAlerts.mjs');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-require('dotenv').config();
+const respond = (work) => async (req, res) => {
+    try {
+        const { status, body } = await work(req);
 
-const accountSid = process.env.TWILIO_ACCOUNT_SID;
-const authToken = process.env.TWILIO_AUTH_TOKEN;
-const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
-const twilioClient = require('twilio')(accountSid, authToken);
+        res.status(status).json(body);
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({ message: 'Something went wrong' });
+    }
+};
 
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded());
 
 app.get('/', (req, res) => {
     res.send('Hello, World!');
 });
 
-app.post('/', (req, res) => {
-    const { message, user: sender, type, members } = req.body;
-
-    if(type === 'message.new') {
-        members
-            .filter((member) => member.user_id !== sender.id)
-            .forEach(({ user }) => {
-                const phoneNumber = findById(user.id)?.phoneNumber;
-
-                if(!user.online && phoneNumber) {
-                    twilioClient.messages.create({
-                        body: `You have a new message from ${message.user.fullName} - ${message.text}`,
-                        messagingServiceSid: messagingServiceSid,
-                        to: phoneNumber
-                    })
-                        .then(() => console.log('Message sent!'))
-                        .catch((err) => console.log(err));
-                }
-            })
-
-            return res.status(200).send('Message sent!');
-    }
-
-    return res.status(200).send('Not a new message request');
-});
-
-app.use('/auth', authRoutes);
+app.post('/stream-webhook', express.text({ type: '*/*' }), respond((req) => handleWebhook(accounts, req.body, req.get('x-signature'))));
+app.post('/auth/signup', express.json(), respond((req) => signup(accounts, req.body)));
+app.post('/auth/login', express.json(), respond((req) => login(accounts, req.body)));
 
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

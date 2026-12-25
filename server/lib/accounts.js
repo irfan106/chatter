@@ -1,11 +1,14 @@
-// Sign-in details live here, on the server only. Anything stored on a Stream user can be read by every signed-in user.
+// Accounts for the local server. Sign-in details live here, on the server only. Anything stored on a Stream user can be read by every signed-in user.
 const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 
 const file = process.env.ACCOUNTS_DB || path.join(__dirname, '..', 'data', 'accounts.db');
 
-fs.mkdirSync(path.dirname(file), { recursive: true });
+// Only the account running the server may read these files. SQLite gives its journal files the same permissions.
+fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+fs.closeSync(fs.openSync(file, 'a', 0o600));
+fs.chmodSync(file, 0o600);
 
 const db = new DatabaseSync(file);
 
@@ -30,9 +33,11 @@ const insert = db.prepare(`
 
 const findByUsername = (username) => byUsername.get(username);
 const findById = (userId) => byId.get(userId);
+const findPhoneNumber = (userId) => findById(userId)?.phoneNumber;
+const allAccounts = () => db.prepare(`SELECT ${columns} FROM accounts`).all();
 
 // Returns false when the username or id is already taken.
 const addAccount = ({ userId, username, fullName, passwordHash, phoneNumber }) =>
     Number(insert.run(userId, username, fullName, passwordHash, phoneNumber || null).changes) === 1;
 
-module.exports = { addAccount, findById, findByUsername };
+module.exports = { addAccount, allAccounts, findById, findByUsername, findPhoneNumber };
