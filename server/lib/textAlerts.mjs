@@ -32,7 +32,8 @@ export const handleWebhook = async (accounts, rawBody, signature) => {
         return true;
     }));
 
-    results.filter(({ status }) => status === 'rejected').forEach(({ reason }) => console.log('Text not sent:', reason.message));
+    // Twilio's messages can include the phone number, so only its codes are logged.
+    results.filter(({ status }) => status === 'rejected').forEach(({ reason }) => console.error('Text not sent', { code: reason.code, status: reason.status }));
 
     return { status: 200, body: { sent: results.filter(({ value }) => value).length } };
 };

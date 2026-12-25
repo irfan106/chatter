@@ -1,3 +1,5 @@
+import { logError } from './logError.mjs';
+
 // Runs a handler and turns its { status, body } into a web Response without leaking error details.
 export const respond = async (work) => {
     try {
@@ -5,7 +7,7 @@ export const respond = async (work) => {
 
         return Response.json(body, { status });
     } catch (error) {
-        console.error(error);
+        logError('Request failed', error);
 
         return Response.json({ message: 'Something went wrong' }, { status: 500 });
     }

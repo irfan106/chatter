@@ -6,6 +6,7 @@ const cors = require('cors');
 
 const accounts = require('./lib/accounts.js');
 const { login, signup } = require('./lib/auth.mjs');
+const { logError } = require('./lib/logError.mjs');
 const { handleWebhook } = require('./lib/textAlerts.mjs');
 
 const app = express();
@@ -17,7 +18,7 @@ const respond = (work) => async (req, res) => {
 
         res.status(status).json(body);
     } catch (error) {
-        console.error(error);
+        logError('Request failed', error);
 
         res.status(500).json({ message: 'Something went wrong' });
     }
