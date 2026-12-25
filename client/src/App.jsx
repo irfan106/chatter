@@ -1,58 +1,65 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react';
 import { StreamChat } from 'stream-chat';
-import { Chat } from 'stream-chat-react';
-import Cookies from 'universal-cookie';
 
-import { ChannelListContainer, ChannelContainer, Auth } from './components';
+import { Auth, Logo, Workspace } from './components';
+import { clearSession, readSession } from './lib/session';
+import { clearDrafts } from './lib/storage';
 
-import 'stream-chat-react/dist/css/index.css';
+const apiKey = process.env.REACT_APP_STREAM_API_KEY || 'fp9uybjn3zx3';
+const client = StreamChat.getInstance(apiKey, { baseURL: process.env.REACT_APP_STREAM_URL });
 
-import './App.css'
-
-const cookies = new Cookies();
-
-const apiKey = 'fp9uybjn3zx3';
-const authToken = cookies.get("token");
-
-const client = StreamChat.getInstance(apiKey);
-
-if(authToken) {
-  client.connectUser({
-      id: cookies.get('userId'),
-      name: cookies.get('username'),
-      fullName: cookies.get('fullName'),
-      image: cookies.get('avatarURL'),
-      hashedPassword: cookies.get('hashedPassword'),
-      phoneNumber: cookies.get('phoneNumber'),
-  }, authToken)
-}
+const connect = ({ token, userId, username, fullName, avatarURL }) =>
+    client.connectUser({
+        id: userId,
+        name: username,
+        fullName,
+        image: avatarURL,
+    }, token);
 
 const App = () => {
-  const [createType, setCreateType] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
+    const [session, setSession] = useState(readSession);
+    const [status, setStatus] = useState('connecting');
+    const [attempt, setAttempt] = useState(0);
 
-  if(!authToken) return <Auth/>
+    useEffect(() => {
+        if (!session) return undefined;
 
-  return (
-    <div className="app__wrapper">
-            <Chat client={client} theme="team light">
-                <ChannelListContainer 
-                    isCreating={isCreating}
-                    setIsCreating={setIsCreating}
-                    setCreateType={setCreateType}
-                    setIsEditing={setIsEditing}
-                />
-                <ChannelContainer 
-                    isCreating={isCreating}
-                    setIsCreating={setIsCreating}
-                    isEditing={isEditing}
-                    setIsEditing={setIsEditing}
-                    createType={createType}
-                />
-            </Chat>
-        </div>
-  )
-}
+        let current = true;
+        setStatus('connecting');
+        connect(session)
+            .then(() => current && setStatus('ready'))
+            .catch(() => current && setStatus('failed'));
 
-export default App
+        return () => {
+            current = false;
+            client.disconnectUser();
+        };
+    }, [session, attempt]);
+
+    const signOut = () => {
+        clearDrafts(session.userId);
+        clearSession();
+        setSession(null);
+    };
+
+    if (!session) return <Auth onAuthenticated={setSession} />;
+    if (status === 'ready') return <Workspace client={client} onSignOut={signOut} />;
+
+    return (
+        <main className="splash">
+            <Logo size={44} />
+            {status === 'connecting' ? <p role="status">Opening your conversations…</p> : (
+                <>
+                    <h1>Chatter couldn't connect</h1>
+                    <p>Check your internet connection and try again. If it keeps happening, sign out and back in.</p>
+                    <div className="button-row">
+                        <button type="button" className="button primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+                        <button type="button" className="button" onClick={signOut}>Sign out</button>
+                    </div>
+                </>
+            )}
+        </main>
+    );
+};
+
+export default App;
