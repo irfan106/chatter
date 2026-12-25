@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 
 const authRoutes = require("./routes/auth.js");
+const { findById } = require("./lib/accounts.js");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -28,11 +29,13 @@ app.post('/', (req, res) => {
         members
             .filter((member) => member.user_id !== sender.id)
             .forEach(({ user }) => {
-                if(!user.online) {
+                const phoneNumber = findById(user.id)?.phoneNumber;
+
+                if(!user.online && phoneNumber) {
                     twilioClient.messages.create({
                         body: `You have a new message from ${message.user.fullName} - ${message.text}`,
                         messagingServiceSid: messagingServiceSid,
-                        to: user.phoneNumber
+                        to: phoneNumber
                     })
                         .then(() => console.log('Message sent!'))
                         .catch((err) => console.log(err));
