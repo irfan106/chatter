@@ -57,7 +57,7 @@ The people and messages below are made up.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[React client] -- "sign up, sign in" --> B[Chatter server]
     B -- "user token" --> A
     B <--> C[(Private accounts)]
